@@ -14,7 +14,9 @@ You need the rulebook to play. Buy it from Warlord Games. This project is not af
 
 ## Use it
 
-Open `index.html` in a browser. It also works from GitHub Pages: in the repo settings, set Pages to deploy from the main branch, root folder.
+Live site: https://achtungpanzer.skirmishgames.app
+
+Or open `index.html` in a browser. To host your own copy, set GitHub Pages to deploy from the main branch, root folder.
 
 There is no build step. Data lives in plain JavaScript files under `data/`.
 
