@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Achtung Panzer! Tank Platoon Toolkit</title>
+<meta name="description" content="Platoon builder, quick reference, missions, rules index and campaign tracker for Achtung Panzer!">
+<script>try{var t=JSON.parse(localStorage.getItem("ap.theme"));if(t==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/home">Achtung Panzer! <span>toolkit</span></a>
+  <nav aria-label="Main">
+    <a data-view="platoon" href="#/platoon">Platoon</a>
+    <a data-view="reference" href="#/reference">Quick reference</a>
+    <a data-view="missions" href="#/missions">Missions</a>
+    <a data-view="rules" href="#/rules">Rules index</a>
+    <a data-view="campaign" href="#/campaign">Campaign</a>
+  </nav>
+  <span class="sp-grow"></span>
+  <button class="theme-sw" id="theme-sw" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch between light and dark"><span id="theme-lab">Dark mode</span><span class="track"><i></i></span></button>
+</header>
+<main id="view" class="app"></main>
+<footer class="foot app">
+  <p>Fan-made tool for Achtung Panzer! by Warlord Games. Not affiliated with or endorsed by Warlord Games. Buy the rulebook.</p>
+  <p>Contact: <a href="mailto:games@staroversky.com">games@staroversky.com</a> <span class="ver">v<span id="ver"></span></span></p>
+</footer>
+<div id="print-root"></div>
+<script src="js/version.js"></script>
+<script src="js/core.js"></script>
+<script src="data/tanks.js"></script>
+<script src="data/weapons.js"></script>
+<script src="data/index.js"></script>
+<script src="js/datacard.js"></script>
+<script src="js/platoon.js"></script>
+<script src="js/reference.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/campaign.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
