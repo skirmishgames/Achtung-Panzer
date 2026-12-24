@@ -82,7 +82,7 @@
   }
 
   function setup() {
-    const nationSel = sel(AP.NATIONS.map(n => [n, AP.NATION_LABEL[n]]), S.nation, v => {
+    const nationSel = sel(AP.NATIONS.filter(n => AP.nationsOwned().includes(n) || n === S.nation).map(n => [n, AP.NATION_LABEL[n]]), S.nation, v => {
       if (S.tanks.length && !confirm('Changing nation clears the tanks in this platoon. Continue?')) { AP.rerender(); return; }
       S.nation = v; S.tanks = []; persist(); AP.rerender();
     });
@@ -110,16 +110,17 @@
   function picker() {
     const q = (picker.q || '').toLowerCase();
     const di = S.date ? AP.dateIndex(S.date) : 99999;
-    const rows = AP.tanks.filter(t => t.nation === S.nation && AP.dateIndex(t.date) <= di && (!q || (t.name + ' ' + t.gun + ' ' + t.traits.join(' ')).toLowerCase().includes(q)));
+    const rows = AP.tanksOwned().filter(t => t.nation === S.nation && AP.dateIndex(t.date) <= di && (!q || (t.name + ' ' + t.gun + ' ' + (t.gun2 || '') + ' ' + t.traits.join(' ')).toLowerCase().includes(q)));
     const n = {}; S.tanks.forEach(t => { n[t.tankId] = (n[t.tankId] || 0) + 1; });
     const addBtn = (t, c) => h('button', { class: 'btn small add cal', title: 'Add ' + t.name + ' with ' + c + ' calibre crew (' + t.crew[c] + ' points)', onclick: () => addTank(t.id, c) }, h('span', null, AP.calibreLabel(c)), h('b', null, t.crew[c]));
     const row = t => {
       const c = n[t.id] || 0;
-      const armour = (t.turret.front != null ? 'T' + t.turret.front + '/' + t.turret.side + ' ' : '') + 'H' + t.hull.front + '/' + t.hull.side;
+      const nv = v => (v == null ? '–' : v);
+      const armour = (t.turret.front != null ? 'T' + t.turret.front + '/' + nv(t.turret.side) + ' ' : '') + 'H' + nv(t.hull.front) + '/' + nv(t.hull.side);
       return h('div', { class: 'pick-row' + (c ? ' added' : '') },
         h('div', { class: 'pk-main' },
-          h('div', { class: 'pk-name' }, h('button', { class: 'link', onclick: () => AP.showTank(t.id) }, t.name), c ? h('span', { class: 'inplat' }, '✓ ' + (c > 1 ? c + ' in platoon' : 'In platoon')) : null),
-          h('div', { class: 'pk-meta' }, [t.date, 'Class ' + t.cls, t.speed + '"', armour, t.gun || 'No gun', t.traits.join(', ')].filter(Boolean).join('  |  '))),
+          h('div', { class: 'pk-name' }, AP.silFor(t), h('button', { class: 'link', onclick: () => AP.showTank(t.id) }, t.name), AP.bookOf(t) !== 'AP' ? h('span', { class: 'bk', title: AP.bookLabel(AP.bookOf(t)) }, AP.bookOf(t)) : null, c ? h('span', { class: 'inplat' }, '✓ ' + (c > 1 ? c + ' in platoon' : 'In platoon')) : null),
+          h('div', { class: 'pk-meta' }, [t.date, 'Class ' + t.cls, AP.fmtSpeed(t.speed), armour, (t.gun || 'No gun') + (t.gun2 ? ' + ' + t.gun2 : ''), t.traits.join(', ')].filter(Boolean).join('  |  '))),
         h('div', { class: 'pk-add' }, S.mode === 'class'
           ? h('button', { class: 'btn small add', onclick: () => addTank(t.id, 'medium') }, 'Add (Class ' + t.cls + ')')
           : AP.CALIBRES.map(c2 => addBtn(t, c2))));
@@ -140,14 +141,14 @@
     const status = st == null ? 'roll Stars' : st + ' Stars, spent ' + sp;
     return h('article', { class: 'tank-card' + (t.uid === justAdded ? ' flash' : ''), 'data-uid': t.uid },
       h('div', { class: 'tc-head' },
-        h('span', { class: 'tc-n' }, t.tid || (i + 1)),
+        h('span', { class: 'tc-n' }, t.tid || (i + 1)), AP.silFor(d),
         h('button', { class: 'link big', onclick: () => AP.showTank(d.id, { calibre: calOf(t), crew: t.crew, tid: t.tid, name: t.name, smoke: t.smoke }) }, d.name),
         h('span', { class: 'pts' }, tankCost(t) + (S.mode === 'class' ? ' Class' : ' pts')),
         h('span', { class: 'sp-grow' }),
         h('button', { class: 'btn small', onclick: () => { if (closed) collapsed.delete(t.uid); else collapsed.add(t.uid); AP.rerender(); } }, closed ? 'Edit crew' : 'Hide'),
         h('button', { class: 'btn small', onclick: () => { S.tanks.splice(i, 1); collapsed.delete(t.uid); persist(); AP.rerender(); } }, 'Remove')),
       closed ? h('div', { class: 'tc-meta' }, (S.mode === 'class' ? 'Medium' : AP.calibreLabel(t.calibre)) + ' crew  |  ' + status + '  |  ' + ['cmd', 'gun', 'drv'].map(k => AP.gradeLabel(t.crew[k])).join(' / ')) : null,
-      closed ? null : h('div', { class: 'tc-meta' }, d.date + '  |  Class ' + d.cls + '  |  ' + d.speed + '"  |  ' + (d.gun || 'No gun') + (d.traits.length ? '  |  ' + d.traits.join(', ') : '')),
+      closed ? null : h('div', { class: 'tc-meta' }, d.date + '  |  Class ' + d.cls + '  |  ' + AP.fmtSpeed(d.speed) + '  |  ' + (d.gun || 'No gun') + (d.gun2 ? ' + ' + d.gun2 : '') + (d.traits.length ? '  |  ' + d.traits.join(', ') : '')),
       closed ? null : h('div', { class: 'grid4' },
         S.mode === 'points' ? h('label', null, 'Crew calibre', sel(AP.CALIBRES.map(c => [c, AP.calibreLabel(c) + ' (' + d.crew[c] + ')']), t.calibre, v => { t.calibre = v; t.roll = null; persist(); AP.rerender(); })) : h('div', null, h('span', { class: 'lab' }, 'Crew calibre'), 'Medium'),
         h('label', null, 'Stars roll (D6)', h('span', { class: 'rollrow' }, roll, h('button', { class: 'btn small', onclick: () => { t.roll = AP.d6(); persist(); AP.rerender(); } }, 'Roll'))),
@@ -215,7 +216,7 @@
   AP.showTank = function (id, opts) {
     const t = AP.tankById(id);
     AP.modal(t.name, h('div', null, AP.datacard(t, opts || {}),
-      h('p', { class: 'hint' }, 'Stats from the Tank Data charts (pp. 102-105) and Weapon Data (p. 106).')), { wide: true });
+      h('p', { class: 'hint' }, AP.bookOf(t) === 'IC' ? 'Stats from the Iron Coffins Tank Data charts (IC p. ' + t.page + ') and Weapon Data (IC pp. 64-65, core p. 106).' : 'Stats from the Tank Data charts (pp. 102-105) and Weapon Data (p. 106).')), { wide: true });
   };
 
   AP.addView('platoon', root => {

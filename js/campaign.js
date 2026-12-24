@@ -53,7 +53,7 @@
         C() ? h('p', { class: 'hint' }, C().advice + ' (p. ' + C().startPage + ')') : h('p', { class: 'hint' }, 'Campaign rules are on pp. 80-87 of the rulebook.'),
         h('div', { class: 'grid2' },
           h('label', null, 'Campaign name', h('input', { type: 'text', value: f.name, onchange: e => { f.name = e.target.value; } })),
-          h('label', null, 'Nation', sel(AP.NATIONS.map(n => [n, AP.NATION_LABEL[n]]), f.nation, v => { f.nation = v; f.from = ''; refill(); })),
+          h('label', null, 'Nation', sel(AP.NATIONS.filter(n => AP.nationsOwned().includes(n) || n === f.nation).map(n => [n, AP.NATION_LABEL[n]]), f.nation, v => { f.nation = v; f.from = ''; refill(); })),
           h('label', null, 'Length', sel([['6', '6 battles (short)'], ['8', '8 battles'], ['10', '10 battles'], ['var', 'Variable ending (6 plus)']], f.battles, v => { f.battles = v; })),
           h('label', null, 'Starting platoon', platSel)),
         h('div', { class: 'toolbar' },
@@ -172,7 +172,8 @@
 
   function addTankRow() {
     const st = addTankRow.st || (addTankRow.st = {});
-    const opts = AP.tanks.filter(t => t.nation === S.nation);
+    const opts = AP.tanksOwned().filter(t => t.nation === S.nation);
+    if (!opts.length) return h('p', { class: 'hint' }, 'No tanks for this nation in the books you have selected.');
     return h('div', { class: 'toolbar' },
       sel(opts.map(t => [t.id, t.name + ' (' + t.date + ')']), st.id || opts[0].id, v => { st.id = v; }),
       h('button', { class: 'btn', onclick: () => { S.tanks.push(makeTank(st.id || opts[0].id, 'medium')); persist(); AP.rerender(); } }, 'Add tank'));

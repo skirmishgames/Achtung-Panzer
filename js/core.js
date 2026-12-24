@@ -36,9 +36,28 @@ window.AP = window.AP || {};
   AP.d6 = () => 1 + Math.floor(Math.random() * 6);
   AP.clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
-  AP.NATIONS = ['British', 'German', 'US', 'Soviet'];
-  AP.NATION_LABEL = { British: 'Britain and the Commonwealth', German: 'Germany', US: 'USA', Soviet: 'The Soviet Union' };
+  AP.NATIONS = ['British', 'German', 'US', 'Soviet', 'French', 'Italian', 'Japanese', 'Polish', 'Finnish', 'Hungarian', 'Belgian'];
+  AP.NATION_LABEL = { British: 'Britain and the Commonwealth', German: 'Germany', US: 'USA', Soviet: 'The Soviet Union', French: 'France', Italian: 'Italy', Japanese: 'Japan', Polish: 'Poland', Finnish: 'Finland', Hungarian: 'Hungary', Belgian: 'Belgium' };
+  AP.NATION_SHORT = { British: 'GB', German: 'DE', US: 'US', Soviet: 'SU', French: 'FR', Italian: 'IT', Japanese: 'JP', Polish: 'PL', Finnish: 'FI', Hungarian: 'HU', Belgian: 'BE' };
   AP.RADIO_KEY = { British: 'British', German: 'German', US: 'USA', Soviet: 'Soviet Union' };
+
+  /* Books. Core tanks and guns carry no book field, so they count as the core rulebook. */
+  AP.BOOKS = [
+    { id: 'AP', short: 'Core', name: 'Achtung Panzer! rulebook' },
+    { id: 'IC', short: 'Iron Coffins', name: 'Iron Coffins expansion' }
+  ];
+  AP.bookOf = x => (x && x.book) || 'AP';
+  AP.owned = () => { const o = AP.store.get('books', null); const ok = Array.isArray(o) ? o.filter(b => AP.BOOKS.some(x => x.id === b)) : []; return ok.length ? ok : AP.BOOKS.map(b => b.id); };
+  AP.setOwned = list => AP.store.set('books', list);
+  AP.hasBook = id => AP.owned().includes(id);
+  AP.inOwned = x => AP.hasBook(AP.bookOf(x));
+  AP.tanksOwned = () => AP.tanks.filter(AP.inOwned);
+  AP.weaponsOwned = () => AP.weapons.filter(AP.inOwned);
+  AP.nationsOwned = () => AP.NATIONS.filter(n => AP.tanksOwned().some(t => t.nation === n));
+  AP.bookLabel = id => (AP.BOOKS.find(b => b.id === id) || { short: id }).short;
+  /* "p. 12" for the core book, "IC p. 12" for an expansion. */
+  AP.refText = (page, book) => (book && book !== 'AP' ? book + ' ' : '') + 'p. ' + page;
+  AP.fmtSpeed = v => (v == null ? '–' : v + '"');
 
   /* Dates: "Start", "Early '41" ... Index = year*3 + period. */
   AP.dateIndex = function (s) {
@@ -47,8 +66,8 @@ window.AP = window.AP || {};
     return (1900 + Number(m[2])) * 3 + { Early: 0, Mid: 1, Late: 2 }[m[1]];
   };
   AP.DATE_OPTIONS = (function () {
-    const out = [];
-    for (let y = 41; y <= 45; y++) for (const p of ['Early', 'Mid', 'Late']) { if (y === 45 && p === 'Late') continue; out.push(p + " '" + y); }
+    const out = ['Start'];
+    for (let y = 40; y <= 45; y++) for (const p of ['Early', 'Mid', 'Late']) out.push(p + " '" + y);
     return out;
   })();
 
@@ -56,6 +75,10 @@ window.AP = window.AP || {};
   AP.gunFor = function (tank) {
     if (!tank || !tank.gun) return null;
     return AP.weapons.find(w => w.gun === tank.gun) || null;
+  };
+  AP.gun2For = function (tank) {
+    if (!tank || !tank.gun2) return null;
+    return AP.weapons.find(w => w.gun === tank.gun2) || null;
   };
   AP.calibreKey = c => c; // 'low' | 'medium' | 'high'
   AP.CALIBRES = ['low', 'medium', 'high'];
@@ -126,12 +149,13 @@ window.AP = window.AP || {};
   };
 
   /* Page reference chip */
-  AP.pageRef = p => h('span', { class: 'pg', title: 'Rulebook page' }, 'p. ' + p);
+  AP.pageRef = (p, book) => h('span', { class: 'pg', title: (book && book !== 'AP' ? 'Iron Coffins' : 'Rulebook') + ' page' }, AP.refText(p, book));
 
   /* Which book section holds a page? */
-  AP.sectionFor = function (page) {
+  AP.sectionFor = function (page, book) {
     const n = parseInt(String(page), 10);
-    const s = AP.sections.find(x => n >= x.from && n <= x.to);
+    const b = book || 'AP';
+    const s = AP.sections.find(x => (x.book || 'AP') === b && n >= x.from && n <= x.to);
     return s ? s.name : '';
   };
 
@@ -161,10 +185,27 @@ window.AP = window.AP || {};
     root.querySelectorAll('[data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep]; });
     window.scrollTo(0, y);
   };
+  /* "My books" picker: tanks, guns and index entries from books that are off are hidden. */
+  AP.booksModal = function () {
+    const cur = new Set(AP.owned());
+    const boxes = AP.BOOKS.map(b => {
+      const inp = h('input', { type: 'checkbox', checked: cur.has(b.id), onchange: () => {
+        if (inp.checked) cur.add(b.id); else if (cur.size > 1) cur.delete(b.id); else { inp.checked = true; AP.toast('Keep at least one book on.'); return; }
+        AP.setOwned(AP.BOOKS.map(x => x.id).filter(id => cur.has(id)));
+        const lab = document.getElementById('books-lab'); if (lab) lab.textContent = AP.booksLabel();
+        AP.rerender();
+      } });
+      return h('label', { class: 'chk' }, inp, h('span', null, h('b', null, b.name), h('br'), h('span', { class: 'hint' }, b.id === 'AP' ? 'Tanks, guns and rules from the core book.' : 'Early war, French, Italian, Japanese, Polish, Finnish, Hungarian and Belgian tanks, new traits and 20 historical battles.')));
+    });
+    AP.modal('My books', h('div', null, h('p', { class: 'hint' }, 'Switch off a book you do not own. It hides that book from every list. Saved platoons and campaigns keep their tanks.'), boxes));
+  };
+  AP.booksLabel = () => { const o = AP.owned(); return o.length === AP.BOOKS.length ? 'Books' : 'Books: ' + o.map(AP.bookLabel).join(', '); };
   window.addEventListener('hashchange', render);
   window.addEventListener('DOMContentLoaded', () => {
     const v = document.getElementById('ver');
     if (v && AP.version) v.textContent = AP.version;
+    const bb = document.getElementById('books-btn');
+    if (bb) { document.getElementById('books-lab').textContent = AP.booksLabel(); bb.addEventListener('click', AP.booksModal); }
     const sw = document.getElementById('theme-sw');
     if (sw) {
       const sync = () => sw.setAttribute('aria-checked', document.documentElement.getAttribute('data-theme') === 'dark' ? 'true' : 'false');
@@ -176,6 +217,9 @@ window.AP = window.AP || {};
         sync();
       });
     }
+    /* Views pass null for optional blocks; the DOM would print "null". Drop those. */
+    const view = document.getElementById('view');
+    if (view) view.append = (...kids) => Element.prototype.append.apply(view, kids.flat(Infinity).filter(k => k != null && k !== false));
     render();
   });
 })();

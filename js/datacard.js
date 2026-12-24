@@ -16,22 +16,36 @@
         h('div', { class: 'dc-val' }, g ? (AP.gradeLabel(g) + (AP.GRADE_COST[g] ? ' ' + AP.stars(AP.GRADE_COST[g]) : '')) : 'Crew Grade'));
     };
     const traits = (tank.traits || []).concat(opts.extraTraits || []);
-    const ammo = w ? [
-      w.ap ? h('div', { class: 'am ap' }, 'AP') : null,
-      w.he ? h('div', { class: 'am he' }, 'HE' + (w.heValue && w.heValue !== '–' ? ' (' + w.heValue + ')' : '')) : null,
-      w.special ? h('div', { class: 'am spc' }, 'Special') : null,
-      w.smoke ? h('div', { class: 'am sm' }, 'Smoke') : null
+    const ammoFor = g => g ? [
+      g.ap ? h('div', { class: 'am ap' }, 'AP') : null,
+      g.he ? h('div', { class: 'am he' }, 'HE' + (g.heValue && g.heValue !== '–' ? ' (' + g.heValue + ')' : '')) : null,
+      g.special ? h('div', { class: 'am spc' }, 'Special') : null,
+      g.smoke ? h('div', { class: 'am sm' }, 'Smoke') : null
     ] : [];
+    const w2 = AP.gun2For(tank);
+    const kind2 = tank.gun2Kind === 'twin' ? 'Twin mount' : 'Hull gun';
+    const gunBlock = (name, g, label) => h('div', { class: 'dc-gunrow' },
+      g ? h('table', { class: 'dc-t gun' },
+        h('thead', null,
+          h('tr', null, h('th', { colspan: 3 }, (label ? label + ': ' : '') + name + ' (' + g.type + ')')),
+          h('tr', { class: 'sub' }, h('th', null, 'Range'), h('th', null, 'D6 to hit'), h('th', null, 'Penetration'))),
+        h('tbody', null,
+          h('tr', null, h('td', null, 'Short 0\"–18\"'), h('td', null, g.hitShort), h('td', null, pen(g.penShort))),
+          h('tr', null, h('td', null, 'Long >18\"'), h('td', null, g.hitLong + (g.longSnapFire ? '*' : '')), h('td', null, pen(g.penLong))))) :
+        h('div', { class: 'dc-t gun nogun' }, 'No main gun'),
+      h('div', { class: 'dc-ammo' }, ammoFor(g)));
+    const alt = tank.alt || null;
+    const tgt = (label, k) => h('tr', null, h('td', null, label), h('td', null, dash(tank[k]), alt && alt[k] != null ? h('span', { class: 'sp' }, ' / ' + alt[k] + '*') : null));
     const smokeN = opts.smoke || 1;
     const el = h('div', { class: 'dc nation-' + tank.nation.toLowerCase() },
       h('div', { class: 'dc-top' },
         h('div', { class: 'dc-id' }, h('span', null, 'Tank ID'), h('i', { class: 'ring' }, opts.tid || '')),
-        h('div', { class: 'dc-name' }, h('div', { class: 'dc-n' }, tank.name), opts.name ? h('div', { class: 'dc-nick' }, opts.name) : null),
+        h('div', { class: 'dc-name' }, AP.silFor(tank), h('div', { class: 'dc-n' }, tank.name), opts.name ? h('div', { class: 'dc-nick' }, opts.name) : null),
         h('div', { class: 'dc-class' }, h('span', null, 'Class'), h('b', null, tank.cls))),
       h('div', { class: 'dc-chips' },
-        h('div', { class: 'chip' }, h('span', null, 'Speed'), h('b', null, tank.speed + '"')),
-        h('div', { class: 'chip' }, h('span', null, 'Hull down'), h('b', null, tank.hullDown)),
-        h('div', { class: 'chip' }, h('span', null, 'Close assault'), h('b', null, tank.closeAssault)),
+        h('div', { class: 'chip' }, h('span', null, 'Speed'), h('b', null, AP.fmtSpeed(tank.speed))),
+        h('div', { class: 'chip' }, h('span', null, 'Hull down'), h('b', null, dash(tank.hullDown))),
+        h('div', { class: 'chip' }, h('span', null, 'Close assault'), h('b', null, dash(tank.closeAssault))),
         h('div', { class: 'chip' }, h('span', null, tank.date))),
       h('div', { class: 'dc-grid' },
         h('div', { class: 'dc-left' },
@@ -52,19 +66,11 @@
             h('table', { class: 'dc-t tgt' },
               h('thead', null, h('tr', null, h('th', null, 'Targeting'), h('th', null, 'Dice'))),
               h('tbody', null,
-                h('tr', null, h('td', null, 'Spot'), h('td', null, dash(tank.spot))),
-                h('tr', null, h('td', null, 'Aim'), h('td', null, dash(tank.aim)))))),
-          h('div', { class: 'dc-gunrow' },
-            w ? h('table', { class: 'dc-t gun' },
-              h('thead', null,
-                h('tr', null, h('th', { colspan: 3 }, tank.gun + ' (' + w.type + ')')),
-                h('tr', { class: 'sub' }, h('th', null, 'Range'), h('th', null, 'D6 to hit'), h('th', null, 'Penetration'))),
-              h('tbody', null,
-                h('tr', null, h('td', null, 'Short 0"–18"'), h('td', null, w.hitShort), h('td', null, pen(w.penShort))),
-                h('tr', null, h('td', null, 'Long >18"'), h('td', null, w.hitLong + (w.longSnapFire ? '*' : '')), h('td', null, pen(w.penLong))))) :
-              h('div', { class: 'dc-t gun nogun' }, 'No main gun'),
-            h('div', { class: 'dc-ammo' }, ammo)),
-          w && w.longSnapFire ? h('div', { class: 'dc-foot' }, '* Long range fire must use Snap Fire.') : null,
+                tgt('Spot', 'spot'), tgt('Aim', 'aim')))),
+          gunBlock(tank.gun, w, w2 ? (tank.gun2Kind === 'twin' ? 'Main' : 'Turret') : ''),
+          w2 ? gunBlock(tank.gun2, w2, kind2 + (tank.gun2Cumbersome ? ', Cumbersome' : '')) : null,
+          (w && w.longSnapFire) || (w2 && w2.longSnapFire) ? h('div', { class: 'dc-foot' }, '* Long range fire must use Snap Fire.') : null,
+          alt ? h('div', { class: 'dc-foot' }, '* Spot and Aim in red are for the ' + kind2.toLowerCase() + '.') : null,
           h('div', { class: 'dc-traits' }, h('span', null, 'Traits'), h('b', null, traits.length ? traits.join(', ') : '–')),
           h('div', { class: 'dc-bottom' },
             h('div', { class: 'dc-smoke' }, h('span', null, 'Smoke grenade'), h('div', null, Array.from({ length: smokeN }, () => h('i', { class: 'ring sm' })))),

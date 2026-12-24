@@ -1,2 +1,2 @@
 window.AP = window.AP || {};
-AP.version = '2026-11-05-501ea9';
+AP.version = '2026-12-24-7c30cd';
