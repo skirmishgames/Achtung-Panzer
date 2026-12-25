@@ -1,7 +1,7 @@
 /* Quick reference: tables, tank data, weapon data, traits */
 (function () {
   const AP = window.AP, h = AP.h;
-  let tab = AP.store.get('refTab', 'turn');
+  let tab = AP.store.get('refTab', 'sheet');
   const tanksState = { q: '', nation: '', cls: '', sort: 'name', dir: 1 };
 
   function box(title, page, ...kids) {
@@ -32,42 +32,20 @@
   }
   function lead(text) { return h('p', { class: 'hint when' }, text); }
 
-  function turnTab() {
-    const T = AP.text; if (!T) return fallback('turn');
-    const roman = ['1', '2', '3'];
+  function sheetTab() {
+    const T = AP.text;
+    if (!T) return h('div', null, fallback('turn'), fallback('shoot'), fallback('crew'));
     return h('div', null,
-      lead('Use this during play. Each turn runs left to right: initiative, three action phases, then admin.'),
-      h('div', { class: 'flow' }, T.turn.map((p, i) => step(roman[i], p.name.replace(/^[IVX]+\.\s*/, ''), p.page, h('ol', null, p.steps.map(x => h('li', null, x)))))),
-      h('h2', { class: 'sec' }, 'In each action phase, every tank gets one of each'),
-      h('div', { class: 'cols2' },
-        step('A', 'Movement command', T.movementPage, tbl(null, T.movement)),
-        step('B', 'Tactical action', 26, T.tactical.map(g => h('div', null, h('b', null, g.group), h('div', { class: 'chips' }, g.items.map(i => h('span', { class: 'chipref' }, i[0], AP.pageRef(i[1])))))))));
-  }
-
-  function shootTab() {
-    const T = AP.text; if (!T) return fallback('shoot');
-    return h('div', null,
-      lead('Use this each time a tank fires its main gun. Work down the steps in order.'),
-      h('div', { class: 'flow wide' },
-        step(1, 'Can it fire?', T.firing.page,
-          h('b', null, 'You need all of these'), h('ul', null, T.firing.prereq.map(x => h('li', null, x)))),
-        step(2, 'Fire and hit', 36,
-          h('ol', null, T.firing.steps.slice(0, 2).map(x => h('li', null, x[0] + ' ', AP.pageRef(x[1])))),
-          h('p', { class: 'hint' }, 'Hit numbers and penetration by gun are in the Guns tab. Tank armour is in the Tanks tab.')),
-        step(3, 'Hit location', T.hitLocation.page, tbl(T.hitLocation.cols, T.hitLocation.rows)),
-        step(4, 'Penetration', T.penetration.page, tbl(['Total Penetration value', 'Result'], T.penetration.rows)),
-        step(5, 'Tank destruction', T.destruction.page, tbl(T.destruction.cols, T.destruction.rows))));
-  }
-
-  function crewTab() {
-    const T = AP.text; if (!T) return fallback('crew');
-    return h('div', null,
-      lead('Checks that come up during play, in the order they usually do: radio at the start of a turn, crew tests when something goes wrong, Button Up! when a Commander is hit.'),
-      h('div', { class: 'cols2' },
-        step({ n: 1, span: true }, 'Radio check', T.radio.page, tbl(['Nation'].concat(T.radio.cols), T.radio.rows), h('p', { class: 'hint' }, T.radio.note)),
-        step(2, 'Crew test', T.crewTest.page, tbl(['Crew Grade', 'Passes on'], T.crewTest.rows), h('p', { class: 'hint' }, T.crewTest.note)),
-        step(3, 'Button Up!', T.buttonUp.page, tbl(['D6', 'Result'], T.buttonUp.rows)),
-        step(4, 'Veteran perks', 11, tbl(null, Object.entries(T.veteranPerks)))));
+      h('div', { class: 'toolbar' },
+        h('button', { class: 'btn primary', onclick: () => {
+          /* The title becomes the suggested file name in the PDF dialog. */
+          const was = document.title;
+          document.title = 'Achtung Panzer quick reference';
+          window.addEventListener('afterprint', () => { document.title = was; }, { once: true });
+          AP.print(h('div', { class: 'qsheet' }, AP.sheetPages()), 'portrait');
+        } }, 'Print or save as PDF'),
+        h('span', { class: 'hint' }, 'Four pages. To get a PDF, choose "Save as PDF" in the print window.')),
+      h('div', { class: 'qsheet' }, AP.sheetPages()));
   }
 
   function buildTab() {
@@ -136,14 +114,14 @@
   }
 
   const GROUPS = [
-    ['During play', [['turn', 'Turn'], ['shoot', 'Shooting'], ['crew', 'Crew checks']]],
+    ['During play', [['sheet', 'Reference sheet']]],
     ['Before the game', [['build', 'Platoon set-up']]],
     ['Look up', [['tanks', 'Tanks'], ['guns', 'Guns'], ['traits', 'Traits']]]
   ];
-  const BODY = { turn: turnTab, shoot: shootTab, crew: crewTab, build: buildTab, tanks, guns, traits };
+  const BODY = { sheet: sheetTab, build: buildTab, tanks, guns, traits };
 
   AP.addView('reference', root => {
-    if (!BODY[tab]) tab = 'turn';
+    if (!BODY[tab]) tab = 'sheet';
     root.append(h('h1', null, 'Quick reference'),
       h('div', { class: 'refnav' }, GROUPS.map(([label, items]) => h('div', { class: 'refgrp' },
         h('span', { class: 'lab' }, label),

@@ -178,11 +178,13 @@ window.AP = window.AP || {};
     const name = (location.hash.replace(/^#\/?/, '').split(/[?\/]/)[0]) || 'home';
     const view = AP.views[name] || AP.views.home;
     const root = document.getElementById('view');
-    const keep = {};
+    const keep = {}, keepX = {};
+    root.querySelectorAll('[data-keep-x]').forEach(e => { keepX[e.dataset.keepX] = e.scrollLeft; });
     root.querySelectorAll('[data-keep]').forEach(e => { keep[e.dataset.keep] = e.scrollTop; });
     root.innerHTML = '';
     view(root);
     root.querySelectorAll('[data-keep]').forEach(e => { if (keep[e.dataset.keep] != null) e.scrollTop = keep[e.dataset.keep]; });
+    root.querySelectorAll('[data-keep-x]').forEach(e => { if (keepX[e.dataset.keepX] != null) e.scrollLeft = keepX[e.dataset.keepX]; });
     window.scrollTo(0, y);
   };
   /* "My books" picker: tanks, guns and index entries from books that are off are hidden. */
